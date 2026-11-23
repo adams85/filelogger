@@ -62,11 +62,12 @@ public class PhysicalFileAppender : IFileAppender, IDisposable
 
     public bool EnsureDir(IFileInfo fileInfo)
     {
-        string dirPath = Path.GetDirectoryName(fileInfo.PhysicalPath)!;
+        string? dirPath = Path.GetDirectoryName(fileInfo.PhysicalPath);
         if (Directory.Exists(dirPath))
             return false;
 
-        Directory.CreateDirectory(dirPath);
+        // NOTE: CreateDirectory(null) throws an ArgumentNullException, which is good enough for our purposes.
+        Directory.CreateDirectory(dirPath!);
         return true;
     }
 
