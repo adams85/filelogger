@@ -41,7 +41,7 @@ public class FileLoggerOptions : LogFileSettingsBase, IFileLoggerSettings
 
     public string? RootPath
     {
-        get => (FileAppender as PhysicalFileAppender)?.FileProvider.Root;
+        get => (FileAppender as PhysicalFileAppender)?.FileProvider?.Root;
         set => FileAppender = value is not null ? new PhysicalFileAppender(value) : null;
     }
 

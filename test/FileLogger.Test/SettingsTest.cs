@@ -75,7 +75,7 @@ public class SettingsTest
         IFileLoggerSettings settings = serviceProvider.GetRequiredService<IOptions<FileLoggerOptions>>().Value;
 
         Assert.True(settings.FileAppender is PhysicalFileAppender);
-        Assert.Equal(Path.GetPathRoot(Environment.CurrentDirectory), ((PhysicalFileAppender)settings.FileAppender).FileProvider.Root);
+        Assert.Equal(Path.GetPathRoot(Environment.CurrentDirectory), ((PhysicalFileAppender)settings.FileAppender).FileProvider?.Root);
         Assert.Equal("Logs", settings.BasePath);
         Assert.Equal(LogFileAccessMode.OpenTemporarily, settings.FileAccessMode);
         Assert.Equal(Encoding.UTF8, settings.FileEncoding);

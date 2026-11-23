@@ -56,7 +56,7 @@ public partial class FileLoggerProcessor : IFileLoggerProcessor
                 : (fileSettings.PathPlaceholderResolver ?? settings.PathPlaceholderResolver) is not { } resolver ? s_defaultPathPlaceholderResolver
                 : (placeholderName, inlineFormat, context) =>
                     resolver(placeholderName, inlineFormat, context) ?? s_defaultPathPlaceholderResolver(placeholderName, inlineFormat, context);
-            FileAppender = settings.FileAppender ?? processor._fallbackFileAppender.Value;
+            FileAppender = settings.FileAppender ?? PhysicalFileAppender.Default;
             AccessMode = fileSettings.FileAccessMode ?? settings.FileAccessMode ?? LogFileAccessMode.Default;
             Encoding = fileSettings.FileEncoding ?? settings.FileEncoding ?? Encoding.UTF8;
             DateFormat = fileSettings.DateFormat ?? settings.DateFormat;
@@ -290,7 +290,6 @@ public partial class FileLoggerProcessor : IFileLoggerProcessor
         .Except(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar })
         .ToArray())!;
 
-    private readonly Lazy<PhysicalFileAppender> _fallbackFileAppender;
     private readonly Dictionary<ILogFileSettings, LogFileInfo> _logFiles;
     private readonly TaskCompletionSource<object?> _completeTaskCompletionSource;
     private readonly CancellationTokenRegistration _completeTokenRegistration;
@@ -301,8 +300,6 @@ public partial class FileLoggerProcessor : IFileLoggerProcessor
     public FileLoggerProcessor(FileLoggerContext context)
     {
         Context = context ?? throw new ArgumentNullException(nameof(context));
-
-        _fallbackFileAppender = new Lazy<PhysicalFileAppender>(() => new PhysicalFileAppender(Environment.CurrentDirectory));
 
         _logFiles = new Dictionary<ILogFileSettings, LogFileInfo>();
 
@@ -327,9 +324,6 @@ public partial class FileLoggerProcessor : IFileLoggerProcessor
                 _forcedCompleteTokenSource.Dispose();
 
                 _completeTaskCompletionSource.TrySetResult(null);
-
-                if (_fallbackFileAppender.IsValueCreated)
-                    _fallbackFileAppender.Value.Dispose();
 
                 _resetTask.Dispose(); // might allocate a WaitHandle if some files are written in DirectSyncWrite mode
 
