@@ -11,6 +11,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
+
 using Microsoft.Extensions.FileProviders;
 
 namespace Karambolo.Extensions.Logging.File;
@@ -43,7 +44,7 @@ public partial class FileLoggerProcessor : IFileLoggerProcessor
             Debug.Assert(fileSettings.Path is not null);
 
             BasePath = settings.BasePath ?? string.Empty;
-            PathFormat = fileSettings.Path!;
+            PathFormat = CombinePaths(BasePath, fileSettings.Path!);
             PathPlaceholderResolver =
                 fileSettings.Path!.IndexOf('<') < 0 ? s_noopPathPlaceholderResolver
                 : (fileSettings.PathPlaceholderResolver ?? settings.PathPlaceholderResolver) is not { } resolver ? s_defaultPathPlaceholderResolver
@@ -118,6 +119,36 @@ public partial class FileLoggerProcessor : IFileLoggerProcessor
             Stream appendStream = _appendStream!;
             _appendStream = null;
             appendStream.Dispose();
+        }
+
+        // This is needed, since older .net versions will not allow invalid path characters in Path.Combine
+        internal static string CombinePaths(string path1, string path2)
+        {
+            // Taken from: https://github.com/dotnet/runtime/blob/main/src/libraries/System.Private.CoreLib/src/System/IO/Path.cs
+            if (path1.Length == 0)
+            {
+                return path2;
+            }
+
+            if (path2.Length == 0)
+            {
+                return path1;
+            }
+
+            // Well check if the path is rooted by hand, since it will also check for invalid path characters in older .net versions, which we don't want to do here.
+            if (path2[0] == Path.DirectorySeparatorChar || path2[0] == Path.AltDirectorySeparatorChar
+                || (path2.Length >= 2 && path2[1] == Path.VolumeSeparatorChar))
+            {
+                return path2;
+            }
+
+            // if path1 ends with a directory separator, we don't need to add one
+            if (path1[path1.Length - 1] == Path.DirectorySeparatorChar || path1[path1.Length - 1] == Path.AltDirectorySeparatorChar)
+            {
+                return path1 + path2;
+            }
+
+            return path1 + Path.DirectorySeparatorChar + path2;
         }
     }
 
@@ -378,7 +409,7 @@ public partial class FileLoggerProcessor : IFileLoggerProcessor
         long currentFileSize;
         if (!logFile.IsOpen || logFile.CurrentPath != filePath)
         {
-            IFileInfo fileInfo = logFile.FileAppender.FileProvider.GetFileInfo(Path.Combine(logFile.BasePath, filePath));
+            IFileInfo fileInfo = logFile.FileAppender.FileProvider.GetFileInfo(filePath);
 
             if (!fileInfo.Exists)
                 return true;
@@ -475,7 +506,7 @@ public partial class FileLoggerProcessor : IFileLoggerProcessor
                     {
                         // GetFileInfo behavior regarding invalid filenames is inconsistent across .NET runtimes (and operating systems?)
                         // e.g. PhysicalFileProvider returns NotFoundFileInfo in .NET 5 but throws an exception in previous versions on Windows
-                        fileInfo = logFile.FileAppender.FileProvider.GetFileInfo(Path.Combine(logFile.BasePath, logFile.CurrentPath));
+                        fileInfo = logFile.FileAppender.FileProvider.GetFileInfo(logFile.CurrentPath);
                         goto case tryOpenFileState;
                     }
                     else
